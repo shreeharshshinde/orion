@@ -29,3 +29,4 @@ data:
   ORION_QUEUE_DEFAULT_BURST: {{ .Values.queues.default.burst | quote }}
   ORION_QUEUE_LOW_RATE_PER_SEC: {{ .Values.queues.low.ratePerSec | quote }}
   ORION_QUEUE_LOW_BURST: {{ .Values.queues.low.burst | quote }}
+  ORION_MAX_REQUEST_BODY_BYTES: {{ .Values.maxRequestBodyBytes | quote }}

@@ -179,6 +179,15 @@ auth:
   apiKey: ""
 
 # ─────────────────────────────────────────────────────────────────────────────
+# HTTP body size limit (Phase 13)
+# ─────────────────────────────────────────────────────────────────────────────
+# Maximum HTTP request body in bytes. Requests exceeding this limit are
+# rejected with 400 Bad Request before any handler reads the body.
+# 0 disables the limit (not recommended for production).
+# Default: 10485760 (10 MiB).
+maxRequestBodyBytes: 10485760
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Kubernetes job namespace (for Phase 4 GPU pods)
 # ─────────────────────────────────────────────────────────────────────────────
 jobNamespace:
