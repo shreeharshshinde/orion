@@ -134,8 +134,14 @@ func main() {
 	notifierCtx, notifierCancel := context.WithCancel(ctx)
 	go notifier.Run(notifierCtx)
 
+	// maxGRPCMsgSize mirrors the HTTP body limit: 10 MiB per incoming message.
+	// gRPC payload sizes are determined by the proto schema and do not vary by
+	// environment, so this is a constant rather than a config value.
+	const maxGRPCMsgSize = 10 * 1024 * 1024
+
 	grpcSrv := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+		grpc.MaxRecvMsgSize(maxGRPCMsgSize),
 		// Phase 13: Bearer token authentication on all unary and streaming RPCs.
 		// When cfg.Service.APIKey is empty, interceptors are no-ops.
 		grpc.ChainUnaryInterceptor(
@@ -210,20 +216,21 @@ func main() {
 		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
 
-	// ── 9. Observability + Auth middleware chain [Phase 6 / Phase 13] ────────
+	// ── 9. Observability + Auth + Body limit middleware chain ─────────────────
 	// Order (outermost → innermost):
-	//   TracingMiddleware   – creates the root OTel span covering the full request
-	//   AuthMiddleware      – validates Bearer token; returns 401 before any work
-	//   MetricsMiddleware   – records HTTP counters/histograms for authenticated requests
-	//   mux                 – routes to the appropriate handler
-	//
-	// Auth is placed inside TracingMiddleware so that failed auth attempts appear
-	// in Jaeger with their 401 status codes, making auth issues visible in traces.
-	// Auth is placed before MetricsMiddleware so the 401 counter is correctly
-	// attributed to the auth rejection rather than a handler path.
+	//   TracingMiddleware      – root OTel span covering the full request lifetime
+	//   AuthMiddleware         – rejects unauthenticated requests with 401 before
+	//                            any body bytes are read
+	//   MaxBodySizeMiddleware  – wraps r.Body with http.MaxBytesReader so handlers
+	//                            that call json.Decode get a 400 on oversized bodies
+	//   MetricsMiddleware      – records HTTP counters/histograms for authenticated,
+	//                            size-valid requests
+	//   mux                    – routes to the appropriate handler
 	instrumentedHandler := handler.TracingMiddleware(
 		handler.AuthMiddleware(cfg.Service.APIKey,
-			handler.MetricsMiddleware(metrics, mux),
+			handler.MaxBodySizeMiddleware(cfg.Service.MaxRequestBodyBytes)(
+				handler.MetricsMiddleware(metrics, mux),
+			),
 		),
 	)
 
