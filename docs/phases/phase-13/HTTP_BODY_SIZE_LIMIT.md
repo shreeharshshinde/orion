@@ -1,6 +1,6 @@
 # Phase 13 — HTTP Request Body Size Limit
 
-> **Status:** Planned  
+> **Status:** Complete  
 > **Priority:** High — low effort, prevents memory exhaustion  
 > **Estimated effort:** 30–45 minutes  
 > **Depends on:** Nothing (implement alongside Authentication, both touch `cmd/api/main.go`)
@@ -348,3 +348,41 @@ needed.
 (`WatchJob`, `WatchPipeline`), the client only sends one small request
 message, so the limit already covers it. There is no client-streaming in
 Orion's current proto surface.
+
+---
+
+## 11. Implementation record
+
+**Date completed:** 2026-11-16
+
+### Changes made
+
+| File | Change |
+|---|---|
+| `internal/api/handler/middleware.go` | Added `MaxBodySizeMiddleware(limit int64) func(http.Handler) http.Handler` |
+| `internal/api/handler/middleware_test.go` | Added 6 table-driven tests + `DisabledPassesThrough` test |
+| `internal/config/config.go` | Added `MaxRequestBodyBytes int64` to `ServiceConfig`; added `getEnvInt64` helper |
+| `cmd/api/main.go` | Added `grpc.MaxRecvMsgSize(10 MiB)` to gRPC server; inserted `MaxBodySizeMiddleware` between `AuthMiddleware` and `MetricsMiddleware` |
+| `.env.example` | Added `ORION_MAX_REQUEST_BODY_BYTES=10485760` under `Security` section |
+| `deploy/helm/values.yaml` | Added top-level `maxRequestBodyBytes: 10485760` |
+| `deploy/helm/templates/configmap.yaml` | Added `ORION_MAX_REQUEST_BODY_BYTES: {{ .Values.maxRequestBodyBytes \| quote }}` |
+
+### Verification
+
+```
+=== RUN   TestMaxBodySizeMiddleware
+=== RUN   TestMaxBodySizeMiddleware/oversized_body_is_rejected
+=== RUN   TestMaxBodySizeMiddleware/body_at_exact_limit_is_allowed
+=== RUN   TestMaxBodySizeMiddleware/body_below_limit_is_allowed
+=== RUN   TestMaxBodySizeMiddleware/limit_zero_disables_restriction
+=== RUN   TestMaxBodySizeMiddleware/negative_limit_disables_restriction
+--- PASS: TestMaxBodySizeMiddleware (0.01s)
+=== RUN   TestMaxBodySizeMiddleware_DisabledPassesThrough
+--- PASS: TestMaxBodySizeMiddleware_DisabledPassesThrough (0.00s)
+PASS
+ok      github.com/shreeharshshinde/orion/internal/api/handler  0.025s
+```
+
+All packages that were passing before this change continue to pass. The two
+pre-existing build failures in `internal/worker` and `cmd/worker` (an
+`Execute` signature mismatch from a prior commit) are unrelated to this change.
