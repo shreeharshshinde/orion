@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"time"
 
@@ -78,7 +79,8 @@ func (e *KubernetesExecutor) CanExecute(jobType domain.JobType) bool {
 // The Orion job ID is embedded in the K8s Job name and labels for traceability.
 // If the context is cancelled (deadline, SIGTERM), we attempt to delete the
 // K8s Job before returning — leaving no orphaned pods consuming GPU resources.
-func (e *KubernetesExecutor) Execute(ctx context.Context, job *domain.Job) error {
+// Progress messages are written to out so the pool's LogSink can capture them.
+func (e *KubernetesExecutor) Execute(ctx context.Context, job *domain.Job, out io.Writer) error {
 	spec := job.Payload.KubernetesSpec
 	if spec == nil {
 		return fmt.Errorf("job %s has type k8s_job but kubernetes_spec is nil in payload", job.ID)
@@ -115,6 +117,7 @@ func (e *KubernetesExecutor) Execute(ctx context.Context, job *domain.Job) error
 		return fmt.Errorf("creating k8s job %s: %w", jobName, err)
 	}
 
+	fmt.Fprintf(out, "kubernetes job %s created in namespace %s\n", jobName, namespace)
 	e.logger.Info("kubernetes job created, watching for completion",
 		"k8s_job_name", jobName,
 		"namespace", namespace,
@@ -133,12 +136,19 @@ func (e *KubernetesExecutor) Execute(ctx context.Context, job *domain.Job) error
 			"namespace", namespace,
 			"reason", execErr,
 		)
+		fmt.Fprintf(out, "context cancelled, deleting kubernetes job %s\n", jobName)
 		deleteCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		propagation := metav1.DeletePropagationForeground
 		_ = e.client.BatchV1().Jobs(namespace).Delete(deleteCtx, jobName, metav1.DeleteOptions{
 			PropagationPolicy: &propagation,
 		})
+	}
+
+	if execErr == nil {
+		fmt.Fprintf(out, "kubernetes job %s completed successfully\n", jobName)
+	} else {
+		fmt.Fprintf(out, "kubernetes job %s failed: %v\n", jobName, execErr)
 	}
 
 	return execErr

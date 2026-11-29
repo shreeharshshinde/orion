@@ -2,6 +2,7 @@ package k8s_test
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"testing"
@@ -126,7 +127,7 @@ func TestExecute_NilSpec_ReturnsError(t *testing.T) {
 	job := makeK8sJob(func(j *domain.Job) {
 		j.Payload.KubernetesSpec = nil
 	})
-	err := e.Execute(context.Background(), job)
+	err := e.Execute(context.Background(), job, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for nil kubernetes_spec")
 	}
@@ -137,7 +138,7 @@ func TestExecute_EmptyImage_ReturnsError(t *testing.T) {
 	job := makeK8sJob(func(j *domain.Job) {
 		j.Payload.KubernetesSpec.Image = ""
 	})
-	err := e.Execute(context.Background(), job)
+	err := e.Execute(context.Background(), job, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for empty image")
 	}
@@ -148,7 +149,7 @@ func TestExecute_EmptyCommand_ReturnsError(t *testing.T) {
 	job := makeK8sJob(func(j *domain.Job) {
 		j.Payload.KubernetesSpec.Command = nil
 	})
-	err := e.Execute(context.Background(), job)
+	err := e.Execute(context.Background(), job, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for nil command")
 	}
@@ -159,7 +160,7 @@ func TestExecute_EmptyCommandSlice_ReturnsError(t *testing.T) {
 	job := makeK8sJob(func(j *domain.Job) {
 		j.Payload.KubernetesSpec.Command = []string{}
 	})
-	err := e.Execute(context.Background(), job)
+	err := e.Execute(context.Background(), job, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for empty command slice")
 	}
@@ -184,7 +185,7 @@ func TestBuildK8sJob_JobName(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	// Give Execute() time to call Create
@@ -223,7 +224,7 @@ func TestBuildK8sJob_BackoffLimitIsZero(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -255,7 +256,7 @@ func TestBuildK8sJob_RestartPolicyNever(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -292,7 +293,7 @@ func TestBuildK8sJob_ResourceRequirements_CPU_Memory(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -344,7 +345,7 @@ func TestBuildK8sJob_GPU_Resource(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -384,7 +385,7 @@ func TestBuildK8sJob_EnvVarsSetInSortedOrder(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -422,7 +423,7 @@ func TestBuildK8sJob_TTLDefaultApplied(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -454,7 +455,7 @@ func TestBuildK8sJob_OrionLabelsPresent(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -491,7 +492,7 @@ func TestExecute_SuccessPath(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(context.Background(), makeK8sJob())
+		errCh <- e.Execute(context.Background(), makeK8sJob(), io.Discard)
 	}()
 
 	// Simulate: job transitions to Succeeded
@@ -514,7 +515,7 @@ func TestExecute_FailurePath(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(context.Background(), makeK8sJob())
+		errCh <- e.Execute(context.Background(), makeK8sJob(), io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -543,7 +544,7 @@ func TestExecute_ContextCancellation_ReturnsContextError(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(ctx, makeK8sJob())
+		errCh <- e.Execute(ctx, makeK8sJob(), io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -569,7 +570,7 @@ func TestExecute_WatchChannelClose_FallsBackToPoll(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(context.Background(), makeK8sJob())
+		errCh <- e.Execute(context.Background(), makeK8sJob(), io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -609,7 +610,7 @@ func TestExecute_StatusCounters_SucceededCounter(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(context.Background(), makeK8sJob())
+		errCh <- e.Execute(context.Background(), makeK8sJob(), io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -636,7 +637,7 @@ func TestExecute_StatusCounters_FailedCounter(t *testing.T) {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- e.Execute(context.Background(), makeK8sJob())
+		errCh <- e.Execute(context.Background(), makeK8sJob(), io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -676,7 +677,7 @@ func TestExecute_SpecNamespaceTakesPrecedence(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
@@ -711,7 +712,7 @@ func TestExecute_EmptySpecNamespaceFallsBackToDefault(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = e.Execute(context.Background(), job)
+		_ = e.Execute(context.Background(), job, io.Discard)
 	}()
 
 	time.Sleep(30 * time.Millisecond)
