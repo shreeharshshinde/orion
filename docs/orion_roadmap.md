@@ -136,7 +136,7 @@ OBSERVABILITY (all phases)
 | **10** | Observability Hardening | ✅ Complete | DB metrics wired, Grafana datasources provisioned, OTel gRPC interceptors, 14 alerting rules, trace-log correlation in all log paths | Grafana traces work, alerts fire, DB latency panel has data |
 | **11** | Frontend Completion | ✅ Complete | Interactive Next.js dashboard UI, TanStack Query hooks, React Flow DAG visualizer, live & sandbox telemetry context | Jobs & pipelines submitted via UI, live updates, typecheck passes |
 | **12** | Documentation Site | ✅ Complete | Integrated modern documentation portal with MDX engine, search dialog, dynamic TOC, and mermaid rendering | 41 docs indexed, dynamic catch-all routing, 52 static routes generated |
-| **13** | Production Hardening | 🔵 Planned | Bearer token auth on HTTP + gRPC, HTTP body size limit, execution log shipping to S3/MinIO, live-stack smoke test | Auth rejects unauthenticated requests; `logs_ref` populated on every execution; smoke test passes end-to-end |
+| **13** | Production Hardening | 🟡 In Progress | Bearer token auth on HTTP + gRPC, HTTP body size limit, execution log shipping to S3/MinIO, live-stack smoke test | Auth rejects unauthenticated requests; `logs_ref` populated on every execution; smoke test passes end-to-end |
 
 ---
 
@@ -1064,7 +1064,7 @@ Integrates a full-featured developer documentation portal directly inside the Ne
 
 ## Phase 13 — Production Hardening
 
-**Status: 🟡 In Progress (Item 1: Authentication & Authorization complete)**
+**Status: 🟡 In Progress (Items 1 & 2 complete: Authentication & Authorization, HTTP Body Size Limit)**
 
 ### What this phase does
 

@@ -1,6 +1,6 @@
 # Phase 13 — Production Hardening
 
-> **Status:** Planned  
+> **Status:** In Progress (Items 1 & 2 complete)  
 > **Predecessor:** Phase 12 (Documentation & Docs Integration)  
 > **Goal:** Make Orion safe and auditable for shared or multi-tenant production deployments
 
@@ -199,13 +199,13 @@ Authentication & Authorization
   ☑ .env.example documents ORION_API_KEY
 
 HTTP Body Size Limit
-  □ MaxBodySizeMiddleware added to middleware.go
-  □ Default limit: 10 MiB (ORION_MAX_REQUEST_BODY_BYTES)
-  □ Middleware position: after AuthMiddleware, before MetricsMiddleware
-  □ grpc.MaxRecvMsgSize(10 MiB) added to gRPC server
-  □ Oversized request returns 400 (not 413; see middleware doc for why)
-  □ Limit=0 disables restriction (dev default)
-  □ Handler tests include oversized body test case
+  ☑ MaxBodySizeMiddleware added to middleware.go
+  ☑ Default limit: 10 MiB (ORION_MAX_REQUEST_BODY_BYTES)
+  ☑ Middleware position: after AuthMiddleware, before MetricsMiddleware
+  ☑ grpc.MaxRecvMsgSize(10 MiB) added to gRPC server
+  ☑ Oversized request returns 400 (not 413; see middleware doc for why)
+  ☑ Limit=0 disables restriction (dev default)
+  ☑ Handler tests include oversized body test case
 
 Execution Log Shipping
   □ internal/worker/logs/sink.go: LogSink interface + NilSink
