@@ -214,20 +214,51 @@ When all N workers are busy, `jobCh` is full. The dequeue goroutine's `case jobC
 
 **Question:** How does Ghost Advancement rate scale with worker concurrency?
 
-**Setup:**
-- Submit 1,000 DAG pipelines: 3 layers, fan-out 2 (preprocess → [train-A, train-B] → evaluate)
-- Inject forced `failed` transition on the root node at a random time during each pipeline
-- Vary worker concurrency: 1, 5, 10, 20
-- Detection: a Ghost Advancement event is confirmed when the `job_executions` table contains a row for a node whose parent has `status = dead` or `status = failed` at the same timestamp
+**Test harness:** `tests/e2e/load/ghost_advancement_test.go`
 
-**Instrumentation:**
-- OTel span on each `advanceOne()` call records `pipeline_id`, tick timestamp, and nodes created
-- Parent failure timestamp from `jobs.updated_at` where `status = failed`
-- Ghost: `node.started_at < parent.failed_at + cascade_propagation_window`
+**Pipeline shape:** root (chaos_parent) → [child-A, child-B] (chaos_child)
+Each root node blocks mid-execution until a chaos signal fires, then returns an error.
+Children complete immediately if reached.
 
-**Expected:** Ghost Advancement rate increases with concurrency. At concurrency=1, the window is small. At concurrency=20, the scheduler tick overlaps with many simultaneous worker-reported failures.
+**Chaos injection mechanism:**
+- A `chaos_parent` inline handler blocks on a per-job signal channel
+- A chaos goroutine fires the signal after a random delay (50–300ms)
+- The handler returns an error, triggering the `running → failed` transition
+- The delay is randomised so failures land across different scheduler ticks
 
-**Result:** `[ RUN EXPERIMENT — fill in real numbers ]`
+**Detection condition (exact):**
+```
+Ghost Advancement confirmed when:
+  child_execution.started_at > parent_job.updated_at
+  AND parent_job.status IN (failed, dead)
+  AND child_execution.started_at IS NOT NULL
+```
+`parent_job.updated_at` is set atomically by PostgreSQL when the status transitions to `failed`. Any child execution starting after this timestamp means the child worker picked up the job *after* the parent was already in a failure state — the cascade-cancel arrived too late.
+
+**Run command:**
+```bash
+# Single concurrency level:
+EXP01_CONCURRENCY=5 go test -tags=integration -v -timeout=300s \
+    ./tests/e2e/load/ -run TestEXP01_GhostAdvancement
+
+# Full research sweep (all four levels):
+for c in 1 5 10 20; do
+    EXP01_CONCURRENCY=$c EXP01_PIPELINES=100 \
+    go test -tags=integration -v -timeout=300s \
+        ./tests/e2e/load/ -run TestEXP01_GhostAdvancement
+done
+```
+
+**Expected:** GA rate increases with concurrency. Higher concurrency shrinks the window between eligibility evaluation and cascade-cancel propagation, making the race more likely.
+
+**Results:**
+
+| Concurrency | Pipelines | GA Events | GA Rate |
+|---:|---:|---:|---:|
+| 1  | 100 | `[ TBD ]` | `[ TBD ]` |
+| 5  | 100 | `[ TBD ]` | `[ TBD ]` |
+| 10 | 100 | `[ TBD ]` | `[ TBD ]` |
+| 20 | 100 | `[ TBD ]` | `[ TBD ]` |
 
 ---
 
